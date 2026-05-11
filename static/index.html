@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FG Lot Barcode System</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface2: #21262d;
+    --surface3: #30363d;
+    --border: #30363d;
+    --text: #e6edf3;
+    --text2: #8b949e;
+    --accent: #f0b429;
+    --accent2: #e08e0b;
+    --green: #3fb950;
+    --red: #f85149;
+    --blue: #58a6ff;
+    --orange: #fb923c;
+    --purple: #a78bfa;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans Thai', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); min-height: 100vh; }
+
+  /* Header */
+  .header {
+    background: var(--surface);
+    border-bottom: 2px solid var(--accent);
+    padding: 0 24px;
+    display: flex; align-items: center; gap: 16px;
+    height: 60px; position: sticky; top: 0; z-index: 100;
+  }
+  .header-logo { font-family: var(--mono); font-size: 18px; font-weight: 600; color: var(--accent); letter-spacing: 2px; }
+  .header-sub { font-size: 12px; color: var(--text2); }
+  .header-time { margin-left: auto; font-family: var(--mono); font-size: 13px; color: var(--text2); }
+
+  /* Nav Tabs */
+  .nav { background: var(--surface); border-bottom: 1px solid var(--border); display: flex; padding: 0 24px; gap: 4px; }
+  .nav-btn {
+    padding: 12px 20px; border: none; background: none; color: var(--text2);
+    cursor: pointer; font-family: var(--sans); font-size: 14px; font-weight: 500;
+    border-bottom: 3px solid transparent; transition: all 0.2s;
+  }
+  .nav-btn:hover { color: var(--text); }
+  .nav-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* Layout */
+  .page { display: none; padding: 24px; max-width: 1200px; margin: 0 auto; }
+  .page.active { display: block; }
+
+  /* Stats */
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    padding: 16px; text-align: center;
+  }
+  .stat-num { font-family: var(--mono); font-size: 32px; font-weight: 600; }
+  .stat-label { font-size: 12px; color: var(--text2); margin-top: 4px; }
+  .stat-card.yellow .stat-num { color: var(--accent); }
+  .stat-card.green .stat-num { color: var(--green); }
+  .stat-card.blue .stat-num { color: var(--blue); }
+  .stat-card.orange .stat-num { color: var(--orange); }
+  .stat-card.red .stat-num { color: var(--red); }
+  .stat-card.purple .stat-num { color: var(--purple); }
+
+  /* Cards */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+  .card-title { font-size: 14px; font-weight: 600; color: var(--accent); margin-bottom: 16px; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; gap: 8px; }
+
+  /* Grid */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media(max-width: 700px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  /* Form */
+  .form-group { margin-bottom: 14px; }
+  label { display: block; font-size: 12px; color: var(--text2); margin-bottom: 6px; font-weight: 500; }
+  input, select, textarea {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); padding: 10px 12px; border-radius: 6px;
+    font-family: var(--sans); font-size: 14px; outline: none; transition: border-color 0.2s;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+  input[type="text"].barcode-input {
+    font-family: var(--mono); font-size: 16px; letter-spacing: 2px;
+    border-color: var(--accent); background: #1a1f2e;
+  }
+
+  /* Buttons */
+  .btn {
+    padding: 10px 20px; border: none; border-radius: 6px; cursor: pointer;
+    font-family: var(--sans); font-size: 14px; font-weight: 600; transition: all 0.2s;
+    display: inline-flex; align-items: center; gap: 8px;
+  }
+  .btn-primary { background: var(--accent); color: #000; }
+  .btn-primary:hover { background: var(--accent2); }
+  .btn-success { background: var(--green); color: #000; }
+  .btn-danger { background: var(--red); color: #fff; }
+  .btn-info { background: var(--blue); color: #000; }
+  .btn-secondary { background: var(--surface3); color: var(--text); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  /* Alert / Toast */
+  .toast-container { position: fixed; top: 70px; right: 20px; z-index: 999; display: flex; flex-direction: column; gap: 8px; max-width: 380px; }
+  .toast {
+    padding: 14px 18px; border-radius: 8px; font-size: 14px; font-weight: 500;
+    animation: slideIn 0.3s ease; border-left: 4px solid;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  }
+  .toast.success { background: #0d2818; border-color: var(--green); color: var(--green); }
+  .toast.error { background: #2d1117; border-color: var(--red); color: var(--red); }
+  .toast.warn { background: #2d1f08; border-color: var(--accent); color: var(--accent); }
+  @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+  /* Table */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { background: var(--surface2); color: var(--text2); font-weight: 600; padding: 10px 12px; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; border-bottom: 1px solid var(--border); }
+  td { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  tr:hover td { background: var(--surface2); }
+
+  /* Status badges */
+  .badge {
+    display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 11px;
+    font-weight: 700; font-family: var(--mono); letter-spacing: 1px;
+  }
+  .badge-pk { background: #1f2937; color: #9ca3af; border: 1px solid #374151; }
+  .badge-qc { background: #1e3a5f; color: var(--blue); border: 1px solid #2563eb; }
+  .badge-fg { background: #14532d; color: var(--green); border: 1px solid #16a34a; }
+  .badge-pass { background: #14532d; color: var(--green); }
+  .badge-hold { background: #7c2d12; color: var(--orange); border: 1px solid #c2410c; }
+  .badge-reject { background: #2d1117; color: var(--red); border: 1px solid #dc2626; }
+  .badge-pending { background: #1f2937; color: #9ca3af; }
+
+  /* Scan result */
+  .scan-result {
+    padding: 16px; border-radius: 8px; margin-top: 12px;
+    border-left: 4px solid; display: none;
+  }
+  .scan-result.success { background: #0d2818; border-color: var(--green); }
+  .scan-result.error { background: #2d1117; border-color: var(--red); }
+  .scan-result-title { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+  .scan-result.success .scan-result-title { color: var(--green); }
+  .scan-result.error .scan-result-title { color: var(--red); }
+  .scan-result-msg { font-size: 13px; color: var(--text2); }
+
+  /* Lot detail panel */
+  .lot-detail { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 14px; margin-top: 10px; display: none; }
+  .lot-detail-row { display: flex; gap: 8px; margin-bottom: 6px; font-size: 13px; }
+  .lot-detail-label { color: var(--text2); width: 100px; flex-shrink: 0; }
+  .lot-detail-val { font-family: var(--mono); font-weight: 600; }
+
+  /* Daily count */
+  .count-row { display: grid; grid-template-columns: 1fr 120px 120px 80px; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .count-row input { padding: 8px 10px; }
+  .count-header { font-size: 11px; color: var(--text2); font-weight: 600; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; display: grid; grid-template-columns: 1fr 120px 120px 80px; gap: 8px; }
+  .mismatch { color: var(--red) !important; }
+
+  /* History log */
+  .log-entry { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); align-items: flex-start; }
+  .log-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 5px; flex-shrink: 0; }
+  .log-dot.green { background: var(--green); }
+  .log-dot.orange { background: var(--orange); }
+  .log-dot.blue { background: var(--blue); }
+  .log-time { font-family: var(--mono); font-size: 11px; color: var(--text2); flex-shrink: 0; }
+  .log-text { font-size: 13px; }
+
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .section-title { font-size: 16px; font-weight: 700; }
+
+  .flow-diagram { display: flex; align-items: center; gap: 0; margin-bottom: 20px; flex-wrap: wrap; }
+  .flow-step { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 10px 16px; text-align: center; min-width: 90px; }
+  .flow-step.active-step { border-color: var(--accent); background: #1a1a0d; }
+  .flow-step .step-dept { font-family: var(--mono); font-size: 14px; font-weight: 700; color: var(--accent); }
+  .flow-step .step-label { font-size: 11px; color: var(--text2); margin-top: 2px; }
+  .flow-arrow { font-size: 20px; color: var(--text2); padding: 0 4px; }
+
+  .empty-state { text-align: center; padding: 40px; color: var(--text2); font-size: 14px; }
+  .empty-icon { font-size: 40px; margin-bottom: 8px; }
+
+  .filter-bar { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .filter-bar input, .filter-bar select { width: auto; flex: 1; min-width: 150px; }
+
+  .pulse { animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+</style>
+</head>
+<body>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<div class="header">
+  <div>
+    <div class="header-logo">⬛ FG LOT SYSTEM</div>
+    <div class="header-sub">ระบบ Barcode PK → QC → FG</div>
+  </div>
+  <div class="header-time" id="clock">--:--:--</div>
+</div>
+
+<div class="nav">
+  <button class="nav-btn active" onclick="showPage('dashboard')">📊 Dashboard</button>
+  <button class="nav-btn" onclick="showPage('create')">➕ สร้าง Lot</button>
+  <button class="nav-btn" onclick="showPage('scan')">🔲 สแกน</button>
+  <button class="nav-btn" onclick="showPage('lots')">📋 รายการ Lot</button>
+  <button class="nav-btn" onclick="showPage('count')">✅ Daily Count</button>
+  <button class="nav-btn" onclick="showPage('history')">🕑 ประวัติ</button>
+</div>
+
+<!-- DASHBOARD -->
+<div class="page active" id="page-dashboard">
+  <div class="stats-grid" id="statsGrid">
+    <div class="stat-card yellow"><div class="stat-num" id="s-total">-</div><div class="stat-label">Lot ทั้งหมด</div></div>
+    <div class="stat-card blue"><div class="stat-num" id="s-pk">-</div><div class="stat-label">อยู่ที่ PK</div></div>
+    <div class="stat-card orange"><div class="stat-num" id="s-qc">-</div><div class="stat-label">อยู่ที่ QC</div></div>
+    <div class="stat-card green"><div class="stat-num" id="s-fg">-</div><div class="stat-label">อยู่ที่ FG</div></div>
+    <div class="stat-card red"><div class="stat-num" id="s-hold">-</div><div class="stat-label">Hold / Reject</div></div>
+    <div class="stat-card purple"><div class="stat-num" id="s-today">-</div><div class="stat-label">Transfer วันนี้</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">🔄 Flow การทำงาน</div>
+    <div class="flow-diagram">
+      <div class="flow-step"><div class="step-dept">PK</div><div class="step-label">ปริ้น + สแกนส่ง</div></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step"><div class="step-dept">QC</div><div class="step-label">รับ + ตรวจสอบ</div></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step"><div class="step-dept">PASS</div><div class="step-label">ผ่าน QC เท่านั้น</div></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step"><div class="step-dept">FG</div><div class="step-label">รับ + ยืนยัน</div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;font-size:13px;color:var(--text2)">
+      <div>🔴 <strong style="color:var(--red)">BLOCK:</strong> Lot ซ้ำ (Duplicate)</div>
+      <div>🔴 <strong style="color:var(--red)">BLOCK:</strong> Lot สถานะ Hold/Reject</div>
+      <div>🔴 <strong style="color:var(--red)">BLOCK:</strong> ยอด FG ไม่ตรง ห้าม Confirm</div>
+      <div>✅ <strong style="color:var(--green)">ต้องสแกน Barcode ทุก Lot</strong></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📜 Transfer ล่าสุด</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Lot No</th><th>จาก</th><th>ไป</th><th>เวลา</th><th>โดย</th></tr></thead>
+        <tbody id="recentTransfers"><tr><td colspan="5" class="empty-state">กำลังโหลด...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- CREATE LOT -->
+<div class="page" id="page-create">
+  <div class="card" style="max-width:500px">
+    <div class="card-title">➕ สร้าง Lot ใหม่ (PK)</div>
+    <div class="form-group">
+      <label>Lot Number *</label>
+      <input type="text" id="newLotNo" class="barcode-input" placeholder="เช่น LOT-20250101-001" autocomplete="off">
+    </div>
+    <div class="form-group">
+      <label>ชื่อสินค้า / Product *</label>
+      <input type="text" id="newProduct" placeholder="เช่น Product A">
+    </div>
+    <div class="form-group">
+      <label>จำนวน (Qty) *</label>
+      <input type="number" id="newQty" placeholder="100" min="1">
+    </div>
+    <div class="btn-group">
+      <button class="btn btn-primary" onclick="createLot()">🖨️ สร้าง Lot</button>
+      <button class="btn btn-secondary" onclick="clearCreate()">ล้าง</button>
+    </div>
+    <div class="scan-result" id="createResult"></div>
+  </div>
+</div>
+
+<!-- SCAN -->
+<div class="page" id="page-scan">
+  <div class="grid-2">
+    <div>
+      <div class="card">
+        <div class="card-title">🔲 สแกน Barcode</div>
+        <div class="form-group">
+          <label>Lot Number (สแกนหรือพิมพ์)</label>
+          <input type="text" id="scanLotNo" class="barcode-input" placeholder="สแกน Barcode..." autocomplete="off" onkeydown="if(event.key==='Enter')autoScan()">
+        </div>
+        <div class="form-group">
+          <label>Action / ขั้นตอน</label>
+          <select id="scanAction">
+            <option value="pk_to_qc">PK → ส่ง QC</option>
+            <option value="qc_pass">QC → Pass (ผ่าน)</option>
+            <option value="qc_fail">QC → Hold (ไม่ผ่าน)</option>
+            <option value="qc_to_fg">QC → ส่ง FG</option>
+            <option value="fg_receive">FG → ยืนยันรับ</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>ชื่อผู้สแกน</label>
+          <input type="text" id="scanOperator" placeholder="ชื่อพนักงาน" value="">
+        </div>
+        <div class="btn-group">
+          <button class="btn btn-primary" onclick="doScan()">🔲 ยืนยันสแกน</button>
+          <button class="btn btn-secondary" onclick="clearScan()">ล้าง</button>
+        </div>
+        <div class="scan-result" id="scanResult"></div>
+        <div class="lot-detail" id="lotDetail"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <div class="card-title">⚡ Scan Log (กะนี้)</div>
+        <div id="scanLog" style="max-height:400px;overflow-y:auto">
+          <div class="empty-state"><div class="empty-icon">🔲</div>ยังไม่มีการสแกน</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LOTS LIST -->
+<div class="page" id="page-lots">
+  <div class="card">
+    <div class="section-header">
+      <div class="section-title">📋 รายการ Lot ทั้งหมด</div>
+      <button class="btn btn-secondary" onclick="loadLots()">🔄 รีเฟรช</button>
+    </div>
+    <div class="filter-bar">
+      <input type="text" id="filterLotNo" placeholder="🔍 ค้นหา Lot No..." oninput="filterLots()">
+      <select id="filterDept" onchange="loadLots()">
+        <option value="">ทุกแผนก</option>
+        <option value="PK">PK</option>
+        <option value="QC">QC</option>
+        <option value="FG">FG</option>
+      </select>
+      <select id="filterQC" onchange="loadLots()">
+        <option value="">QC Status ทั้งหมด</option>
+        <option value="pending">Pending</option>
+        <option value="pass">Pass</option>
+        <option value="hold">Hold</option>
+        <option value="reject">Reject</option>
+      </select>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Lot No</th><th>Product</th><th>Qty</th><th>สถานะ</th><th>QC Status</th><th>วันที่สร้าง</th></tr></thead>
+        <tbody id="lotsTable"><tr><td colspan="6" class="empty-state">กำลังโหลด...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- DAILY COUNT -->
+<div class="page" id="page-count">
+  <div class="card" style="max-width:700px">
+    <div class="card-title">✅ Daily Count — นับยอดประจำกะ</div>
+    <div class="form-group">
+      <label>แผนก</label>
+      <select id="countDept">
+        <option value="FG">FG</option>
+        <option value="QC">QC</option>
+        <option value="PK">PK</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>ชื่อหัวหน้า (Sign Off) *</label>
+      <input type="text" id="countSigner" placeholder="ชื่อหัวหน้ากะ">
+    </div>
+
+    <div style="margin-bottom:12px">
+      <div class="count-header">
+        <div>Lot No</div><div>ระบบ (System)</div><div>จริง (Actual)</div><div></div>
+      </div>
+      <div id="countRows"></div>
+    </div>
+
+    <div class="btn-group" style="margin-bottom:12px">
+      <button class="btn btn-secondary" onclick="addCountRow()">+ เพิ่ม Lot</button>
+      <button class="btn btn-primary" onclick="submitCount()">✅ Submit & Sign Off</button>
+      <button class="btn btn-danger" onclick="clearCount()">ล้าง</button>
+    </div>
+    <div class="scan-result" id="countResult"></div>
+  </div>
+</div>
+
+<!-- HISTORY -->
+<div class="page" id="page-history">
+  <div class="card">
+    <div class="section-header">
+      <div class="section-title">🕑 ประวัติ Transfer ทั้งหมด</div>
+      <button class="btn btn-secondary" onclick="loadHistory()">🔄 รีเฟรช</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Lot No</th><th>จาก</th><th>ไป</th><th>เวลา</th><th>โดย</th></tr></thead>
+        <tbody id="historyTable"><tr><td colspan="5" class="empty-state">กำลังโหลด...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = '';
+let allLots = [];
+let scanLog = [];
+
+// Clock
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent = now.toLocaleTimeString('th-TH');
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// Toast notifications
+function toast(msg, type='success') {
+  const c = document.getElementById('toastContainer');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.textContent = type === 'success' ? '✅ ' + msg : type === 'error' ? '❌ ' + msg : '⚠️ ' + msg;
+  c.appendChild(t);
+  setTimeout(() => t.remove(), 4000);
+}
+
+// Page navigation
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  event.target.classList.add('active');
+  if (id === 'dashboard') { loadStats(); loadRecentTransfers(); }
+  if (id === 'lots') loadLots();
+  if (id === 'history') loadHistory();
+}
+
+// Stats
+async function loadStats() {
+  try {
+    const r = await fetch(`${API}/api/stats`);
+    const d = await r.json();
+    document.getElementById('s-total').textContent = d.total;
+    document.getElementById('s-pk').textContent = d.pk;
+    document.getElementById('s-qc').textContent = d.qc;
+    document.getElementById('s-fg').textContent = d.fg;
+    document.getElementById('s-hold').textContent = d.hold;
+    document.getElementById('s-today').textContent = d.transfers_today;
+  } catch(e) { console.error(e); }
+}
+
+async function loadRecentTransfers() {
+  const r = await fetch(`${API}/api/transfers`);
+  const data = await r.json();
+  const tbody = document.getElementById('recentTransfers');
+  if (!data.length) { tbody.innerHTML = '<tr><td colspan="5" class="empty-state">ยังไม่มีข้อมูล</td></tr>'; return; }
+  tbody.innerHTML = data.slice(0,10).map(t => `
+    <tr>
+      <td style="font-family:var(--mono);font-weight:600">${t.lot_no}</td>
+      <td><span class="badge badge-${t.from_dept.toLowerCase()}">${t.from_dept}</span></td>
+      <td><span class="badge badge-${t.to_dept.toLowerCase()}">${t.to_dept}</span></td>
+      <td style="font-size:12px;color:var(--text2)">${new Date(t.transferred_at).toLocaleString('th-TH')}</td>
+      <td>${t.scanned_by || '-'}</td>
+    </tr>`).join('');
+}
+
+// Create Lot
+async function createLot() {
+  const lot_no = document.getElementById('newLotNo').value.trim();
+  const product = document.getElementById('newProduct').value.trim();
+  const qty = parseInt(document.getElementById('newQty').value);
+  if (!lot_no || !product || !qty) { toast('กรุณากรอกข้อมูลให้ครบ', 'warn'); return; }
+  const r = await fetch(`${API}/api/lots`, {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({lot_no, product, qty})
+  });
+  const d = await r.json();
+  const el = document.getElementById('createResult');
+  el.style.display = 'block';
+  if (d.success) {
+    el.className = 'scan-result success';
+    el.innerHTML = `<div class="scan-result-title">✅ สร้างสำเร็จ</div><div class="scan-result-msg">${d.message}</div>`;
+    toast(d.message, 'success');
+    clearCreate();
+  } else {
+    el.className = 'scan-result error';
+    el.innerHTML = `<div class="scan-result-title">❌ ${d.error}</div>`;
+    toast(d.error, 'error');
+  }
+}
+
+function clearCreate() {
+  document.getElementById('newLotNo').value = '';
+  document.getElementById('newProduct').value = '';
+  document.getElementById('newQty').value = '';
+  document.getElementById('newLotNo').focus();
+}
+
+// Scan
+async function doScan() {
+  const lot_no = document.getElementById('scanLotNo').value.trim();
+  const action = document.getElementById('scanAction').value;
+  const scanned_by = document.getElementById('scanOperator').value.trim() || 'unknown';
+  if (!lot_no) { toast('กรุณาสแกน Lot Number', 'warn'); return; }
+
+  const r = await fetch(`${API}/api/scan`, {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({lot_no, action, scanned_by})
+  });
+  const d = await r.json();
+  const el = document.getElementById('scanResult');
+  const ld = document.getElementById('lotDetail');
+  el.style.display = 'block';
+
+  const actionLabel = {
+    pk_to_qc: 'PK → QC', qc_pass: 'QC Pass',
+    qc_fail: 'QC Hold', qc_to_fg: 'QC → FG', fg_receive: 'FG Receive'
+  }[action];
+
+  if (d.success) {
+    el.className = 'scan-result success';
+    el.innerHTML = `<div class="scan-result-title">✅ ${d.message}</div><div class="scan-result-msg">Action: ${actionLabel} | โดย: ${scanned_by}</div>`;
+    toast(d.message, 'success');
+
+    if (d.lot) {
+      ld.style.display = 'block';
+      ld.innerHTML = `
+        <div class="lot-detail-row"><span class="lot-detail-label">Lot No</span><span class="lot-detail-val">${d.lot.lot_no}</span></div>
+        <div class="lot-detail-row"><span class="lot-detail-label">Product</span><span class="lot-detail-val">${d.lot.product}</span></div>
+        <div class="lot-detail-row"><span class="lot-detail-label">Qty</span><span class="lot-detail-val">${d.lot.qty}</span></div>
+        <div class="lot-detail-row"><span class="lot-detail-label">Status</span><span class="badge badge-${d.lot.status.toLowerCase()}">${d.lot.status}</span></div>
+      `;
+    }
+
+    // Add to scan log
+    scanLog.unshift({ lot_no, action: actionLabel, time: new Date().toLocaleTimeString('th-TH'), ok: true });
+    renderScanLog();
+    document.getElementById('scanLotNo').value = '';
+    document.getElementById('scanLotNo').focus();
+  } else {
+    const typeLabel = { duplicate: '🔴 DUPLICATE', blocked: '🔴 BLOCKED', not_found: '❓ NOT FOUND', wrong_status: '⚠️ STATUS ERROR' }[d.type] || '❌ ERROR';
+    el.className = 'scan-result error';
+    el.innerHTML = `<div class="scan-result-title">${typeLabel}</div><div class="scan-result-msg">${d.error}</div>`;
+    toast(d.error, 'error');
+    scanLog.unshift({ lot_no, action: actionLabel, time: new Date().toLocaleTimeString('th-TH'), ok: false, msg: d.error });
+    renderScanLog();
+  }
+}
+
+function renderScanLog() {
+  const el = document.getElementById('scanLog');
+  if (!scanLog.length) return;
+  el.innerHTML = scanLog.slice(0,20).map(s => `
+    <div class="log-entry">
+      <div class="log-dot ${s.ok ? 'green' : 'orange'}"></div>
+      <div class="log-time">${s.time}</div>
+      <div class="log-text">
+        <strong style="font-family:var(--mono)">${s.lot_no}</strong>
+        <span style="color:var(--text2);margin-left:8px">${s.action}</span>
+        ${!s.ok ? `<div style="font-size:11px;color:var(--red)">${s.msg}</div>` : ''}
+      </div>
+    </div>`).join('');
+}
+
+function clearScan() {
+  document.getElementById('scanLotNo').value = '';
+  document.getElementById('scanResult').style.display = 'none';
+  document.getElementById('lotDetail').style.display = 'none';
+  document.getElementById('scanLotNo').focus();
+}
+
+function autoScan() { doScan(); }
+
+// Lots list
+async function loadLots() {
+  const dept = document.getElementById('filterDept').value;
+  const qc = document.getElementById('filterQC').value;
+  let url = `${API}/api/lots?`;
+  if (dept) url += `dept=${dept}&`;
+  if (qc) url += `qc_status=${qc}`;
+  const r = await fetch(url);
+  allLots = await r.json();
+  renderLots(allLots);
+}
+
+function renderLots(lots) {
+  const tbody = document.getElementById('lotsTable');
+  if (!lots.length) { tbody.innerHTML = '<tr><td colspan="6" class="empty-state"><div class="empty-icon">📭</div>ไม่พบข้อมูล</td></tr>'; return; }
+  tbody.innerHTML = lots.map(l => `
+    <tr>
+      <td style="font-family:var(--mono);font-weight:600;color:var(--accent)">${l.lot_no}</td>
+      <td>${l.product}</td>
+      <td style="font-family:var(--mono)">${l.qty}</td>
+      <td><span class="badge badge-${l.status.toLowerCase()}">${l.status}</span></td>
+      <td><span class="badge badge-${l.qc_status}">${l.qc_status.toUpperCase()}</span></td>
+      <td style="font-size:12px;color:var(--text2)">${new Date(l.created_at).toLocaleString('th-TH')}</td>
+    </tr>`).join('');
+}
+
+function filterLots() {
+  const q = document.getElementById('filterLotNo').value.toLowerCase();
+  if (!q) { renderLots(allLots); return; }
+  renderLots(allLots.filter(l => l.lot_no.toLowerCase().includes(q) || l.product.toLowerCase().includes(q)));
+}
+
+// Daily Count
+function addCountRow() {
+  const row = document.createElement('div');
+  row.className = 'count-row';
+  row.innerHTML = `
+    <input type="text" placeholder="Lot No" style="font-family:var(--mono)">
+    <input type="number" placeholder="(ระบบ)" readonly style="background:#111;color:var(--text2)">
+    <input type="number" placeholder="นับจริง" oninput="checkMismatch(this)">
+    <button class="btn btn-danger" style="padding:6px 10px;font-size:12px" onclick="this.parentElement.remove()">✕</button>
+  `;
+  row.querySelector('input[type="text"]').addEventListener('change', async function() {
+    const lot_no = this.value.trim();
+    if (!lot_no) return;
+    const r = await fetch(`${API}/api/lots`);
+    const lots = await r.json();
+    const lot = lots.find(l => l.lot_no === lot_no);
+    const sysInput = row.querySelector('input[readonly]');
+    if (lot) sysInput.value = lot.qty;
+    else { sysInput.value = ''; toast('ไม่พบ Lot นี้ในระบบ', 'error'); }
+  });
+  document.getElementById('countRows').appendChild(row);
+}
+
+function checkMismatch(el) {
+  const row = el.parentElement;
+  const sysVal = parseInt(row.querySelector('input[readonly]').value || 0);
+  const actVal = parseInt(el.value || 0);
+  el.style.color = (sysVal !== actVal && sysVal) ? 'var(--red)' : '';
+}
+
+async function submitCount() {
+  const signed_by = document.getElementById('countSigner').value.trim();
+  const dept = document.getElementById('countDept').value;
+  if (!signed_by) { toast('กรุณาระบุชื่อหัวหน้า', 'warn'); return; }
+  const rows = document.querySelectorAll('#countRows .count-row');
+  const records = [];
+  rows.forEach(row => {
+    const inputs = row.querySelectorAll('input');
+    const lot_no = inputs[0].value.trim();
+    const actual_qty = parseInt(inputs[2].value || 0);
+    if (lot_no) records.push({lot_no, actual_qty});
+  });
+  if (!records.length) { toast('กรุณาเพิ่มรายการ Lot', 'warn'); return; }
+  const r = await fetch(`${API}/api/daily-count`, {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({records, signed_by, dept})
+  });
+  const d = await r.json();
+  const el = document.getElementById('countResult');
+  el.style.display = 'block';
+  if (d.success) {
+    el.className = 'scan-result success';
+    el.innerHTML = `<div class="scan-result-title">✅ ${d.message}</div>`;
+    toast(d.message, 'success');
+  } else {
+    const disc = d.discrepancies.map(x => `<div>• ${x.lot_no}: ระบบ ${x.system_qty} ≠ จริง ${x.actual_qty}</div>`).join('');
+    el.className = 'scan-result error';
+    el.innerHTML = `<div class="scan-result-title">🔴 พบความไม่ตรงกัน — ห้าม Confirm!</div><div style="margin-top:8px;font-size:13px">${disc}</div>`;
+    toast('ยอดไม่ตรง ห้าม Confirm', 'error');
+  }
+}
+
+function clearCount() {
+  document.getElementById('countRows').innerHTML = '';
+  document.getElementById('countSigner').value = '';
+  document.getElementById('countResult').style.display = 'none';
+}
+
+// History
+async function loadHistory() {
+  const r = await fetch(`${API}/api/transfers`);
+  const data = await r.json();
+  const tbody = document.getElementById('historyTable');
+  if (!data.length) { tbody.innerHTML = '<tr><td colspan="5" class="empty-state">ยังไม่มีข้อมูล</td></tr>'; return; }
+  tbody.innerHTML = data.map(t => `
+    <tr>
+      <td style="font-family:var(--mono);font-weight:600;color:var(--accent)">${t.lot_no}</td>
+      <td><span class="badge badge-${t.from_dept.toLowerCase()}">${t.from_dept}</span></td>
+      <td><span class="badge badge-${t.to_dept.toLowerCase()}">${t.to_dept}</span></td>
+      <td style="font-size:12px;color:var(--text2)">${new Date(t.transferred_at).toLocaleString('th-TH')}</td>
+      <td>${t.scanned_by || '-'}</td>
+    </tr>`).join('');
+}
+
+// Init
+document.addEventListener('DOMContentLoaded', () => {
+  loadStats();
+  loadRecentTransfers();
+  addCountRow();
+});
+</script>
+</body>
+</html>
